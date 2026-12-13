@@ -79,6 +79,12 @@ export default function LoginPage({ targetPanel }) {
     return () => clearInterval(timer);
   }, []);
 
+  // Silently wake up Render free-tier backend while user types credentials
+  useEffect(() => {
+    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+    fetch(`${apiUrl}/api/health`).catch(() => {});
+  }, []);
+
   if (user && !targetPanel) {
     return <Navigate to="/" replace />;
   }
@@ -253,7 +259,8 @@ export default function LoginPage({ targetPanel }) {
                       id="login-id"
                       type="text"
                       className="form-input"
-                      placeholder="e.g. 9876543210 or priya@example.com"
+                      placeholder="Enter phone number or email"
+                      autoComplete="username"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
@@ -279,6 +286,7 @@ export default function LoginPage({ targetPanel }) {
                         type={showPwd ? 'text' : 'password'}
                         className="form-input"
                         placeholder="Enter your password"
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
@@ -337,7 +345,8 @@ export default function LoginPage({ targetPanel }) {
                       id="reg-name"
                       type="text"
                       className="form-input"
-                      placeholder="e.g. Priya Sharma"
+                      placeholder="Enter your full name"
+                      autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       required
@@ -352,7 +361,8 @@ export default function LoginPage({ targetPanel }) {
                       id="reg-phone"
                       type="tel"
                       className="form-input"
-                      placeholder="e.g. 9876543210"
+                      placeholder="Enter 10-digit mobile number"
+                      autoComplete="tel"
                       maxLength={10}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
@@ -368,7 +378,8 @@ export default function LoginPage({ targetPanel }) {
                       id="reg-email"
                       type="email"
                       className="form-input"
-                      placeholder="e.g. priya@example.com"
+                      placeholder="Enter your email address"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
@@ -384,7 +395,8 @@ export default function LoginPage({ targetPanel }) {
                         id="reg-pwd"
                         type={showPwd ? 'text' : 'password'}
                         className="form-input"
-                        placeholder="Minimum 6 characters"
+                        placeholder="Create a password (min. 6 characters)"
+                        autoComplete="new-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
@@ -428,7 +440,8 @@ export default function LoginPage({ targetPanel }) {
                       id="reg-confirm"
                       type={showPwd ? 'text' : 'password'}
                       className="form-input"
-                      placeholder="Re-enter password"
+                      placeholder="Confirm your password"
+                      autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
@@ -477,7 +490,8 @@ export default function LoginPage({ targetPanel }) {
                       id="fp-id"
                       type="text"
                       className="form-input"
-                      placeholder="e.g. 9876543210 or priya@example.com"
+                      placeholder="Enter registered phone number or email"
+                      autoComplete="username"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
@@ -493,7 +507,8 @@ export default function LoginPage({ targetPanel }) {
                         id="fp-pwd"
                         type={showPwd ? 'text' : 'password'}
                         className="form-input"
-                        placeholder="Minimum 6 characters"
+                        placeholder="Enter new password (min. 6 characters)"
+                        autoComplete="new-password"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         required
@@ -517,7 +532,8 @@ export default function LoginPage({ targetPanel }) {
                       id="fp-confirm"
                       type={showPwd ? 'text' : 'password'}
                       className="form-input"
-                      placeholder="Re-enter new password"
+                      placeholder="Confirm new password"
+                      autoComplete="new-password"
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
                       required

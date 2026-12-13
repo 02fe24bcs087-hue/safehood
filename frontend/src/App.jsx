@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LangProvider } from './context/LangContext';
@@ -5,28 +6,31 @@ import { ToastProvider } from './context/ToastContext';
 import { ACTIVE_PANEL } from './utils/panelConfig';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
-import ComplaintDetailPage from './pages/ComplaintDetailPage';
-import MapViewPage from './pages/MapViewPage';
-import NotificationsPage from './pages/NotificationsPage';
-import ProfileSettingsPage from './pages/ProfileSettingsPage';
+import SkeletonCard from './components/SkeletonCard';
+
+// Code-split interior pages so Login opens fast without downloading Map/Charts upfront
+const ComplaintDetailPage = lazy(() => import('./pages/ComplaintDetailPage'));
+const MapViewPage = lazy(() => import('./pages/MapViewPage'));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
+const ProfileSettingsPage = lazy(() => import('./pages/ProfileSettingsPage'));
 
 // User Panel Pages
-import UserDashboard from './pages/UserDashboard';
-import UserReportIssuePage from './pages/UserReportIssuePage';
-import UserMyReportsPage from './pages/UserMyReportsPage';
+const UserDashboard = lazy(() => import('./pages/UserDashboard'));
+const UserReportIssuePage = lazy(() => import('./pages/UserReportIssuePage'));
+const UserMyReportsPage = lazy(() => import('./pages/UserMyReportsPage'));
 
 // Admin Panel Pages
-import AdminDashboard from './pages/AdminDashboard';
-import AdminComplaintsPage from './pages/AdminComplaintsPage';
-import AdminWorkersPage from './pages/AdminWorkersPage';
-import AdminTeamsPage from './pages/AdminTeamsPage';
-import AdminUsersPage from './pages/AdminUsersPage';
-import AdminAnalyticsPage from './pages/AdminAnalyticsPage';
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminComplaintsPage = lazy(() => import('./pages/AdminComplaintsPage'));
+const AdminWorkersPage = lazy(() => import('./pages/AdminWorkersPage'));
+const AdminTeamsPage = lazy(() => import('./pages/AdminTeamsPage'));
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
+const AdminAnalyticsPage = lazy(() => import('./pages/AdminAnalyticsPage'));
 
 // Management (Worker) Panel Pages
-import ManagementDashboard from './pages/ManagementDashboard';
-import ManagementTasksPage from './pages/ManagementTasksPage';
-import ManagementCompletedPage from './pages/ManagementCompletedPage';
+const ManagementDashboard = lazy(() => import('./pages/ManagementDashboard'));
+const ManagementTasksPage = lazy(() => import('./pages/ManagementTasksPage'));
+const ManagementCompletedPage = lazy(() => import('./pages/ManagementCompletedPage'));
 
 function Guarded({ children }) {
   return (
@@ -34,7 +38,7 @@ function Guarded({ children }) {
       allowedRole={ACTIVE_PANEL.role}
       panelName={ACTIVE_PANEL.defaultTitle}
     >
-      {children}
+      <Suspense fallback={<SkeletonCard count={2} />}>{children}</Suspense>
     </ProtectedRoute>
   );
 }
