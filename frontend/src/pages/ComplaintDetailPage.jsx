@@ -56,41 +56,48 @@ export default function ComplaintDetailPage() {
   const [proofFiles, setProofFiles] = useState([]);
   const [proofError, setProofError] = useState('');
 
-  useEffect(() => {
+  async function loadDetail(bypassCache = false) {
     setLoading(true);
-    const requests = [apiRequest(`/api/complaints/${id}`)];
+    setError('');
+    const requests = [apiRequest(`/api/complaints/${id}`, { bypassCache })];
     if (user?.role === 'admin') {
-      requests.push(apiRequest('/api/users/workers'));
-      requests.push(apiRequest('/api/teams'));
+      requests.push(apiRequest('/api/users/workers', { bypassCache }));
+      requests.push(apiRequest('/api/teams', { bypassCache }));
     }
 
-    Promise.all(requests)
-      .then(([compData, workersData, teamsData]) => {
-        const comp = compData.complaint;
-        setComplaint(comp);
-        setPriority(comp.priority || 'Normal');
+    try {
+      const [compData, workersData, teamsData] = await Promise.all(requests);
+      const comp = compData.complaint;
+      setComplaint(comp);
+      setPriority(comp.priority || 'Normal');
 
-        const loadedWorkers = workersData?.workers || [];
-        const loadedTeams = teamsData?.teams || [];
-        if (workersData) setWorkers(loadedWorkers);
-        if (teamsData) setTeams(loadedTeams);
+      const loadedWorkers = workersData?.workers || [];
+      const loadedTeams = teamsData?.teams || [];
+      if (workersData) setWorkers(loadedWorkers);
+      if (teamsData) setTeams(loadedTeams);
 
-        if (comp.assignedTeam?._id) {
-          setAssignMode('team');
-          setSelectedTeamId(comp.assignedTeam._id);
-        } else if (comp.assignedTo?._id) {
-          setAssignMode('worker');
-          setSelectedWorkerId(comp.assignedTo._id);
-        } else if (loadedTeams.length > 0) {
-          const catMatch = loadedTeams.find((t) => t.category === comp.category);
-          setAssignMode('team');
-          if (catMatch) setSelectedTeamId(catMatch._id);
-        } else {
-          setAssignMode('worker');
-        }
-      })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      if (comp.assignedTeam?._id) {
+        setAssignMode('team');
+        setSelectedTeamId(comp.assignedTeam._id);
+      } else if (comp.assignedTo?._id) {
+        setAssignMode('worker');
+        setSelectedWorkerId(comp.assignedTo._id);
+      } else if (loadedTeams.length > 0) {
+        const catMatch = loadedTeams.find((t) => t.category === comp.category);
+        setAssignMode('team');
+        if (catMatch) setSelectedTeamId(catMatch._id);
+      } else {
+        setAssignMode('worker');
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadDetail();
   }, [id, user?.role]);
 
   async function handleAdminVerify() {
@@ -228,7 +235,15 @@ export default function ComplaintDetailPage() {
   if (error || !complaint) {
     return (
       <div className="dashboard-page">
-        <div className="alert alert-error">{error || 'Complaint not found.'}</div>
+        <div
+          className="alert alert-error"
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
+        >
+          <span>{error || 'Complaint not found.'}</span>
+          <button type="button" className="btn btn-outline btn-xs" onClick={() => loadDetail(true)}>
+            Retry
+          </button>
+        </div>
         <Link to="/" className="btn btn-outline btn-sm">
           ← Back to {ACTIVE_PANEL.defaultTitle}
         </Link>

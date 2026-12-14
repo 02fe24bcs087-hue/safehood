@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { apiRequest } from '../utils/api';
+import { apiRequest, clearApiCache, warmupBackend } from '../utils/api';
 
 const AuthContext = createContext(null);
 
@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
   );
 
   useEffect(() => {
+    warmupBackend();
     const token = localStorage.getItem('safehood_token');
     if (!token) {
       setLoading(false);
@@ -34,6 +35,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function login({ identifier, password }) {
+    clearApiCache();
     const data = await apiRequest('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ identifier, password }),
@@ -44,6 +46,7 @@ export function AuthProvider({ children }) {
   }
 
   async function register({ name, phone, email, password, confirmPassword }) {
+    clearApiCache();
     const data = await apiRequest('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, phone, email, password, confirmPassword }),
@@ -61,6 +64,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    clearApiCache();
     localStorage.removeItem('safehood_token');
     setUser(null);
   }

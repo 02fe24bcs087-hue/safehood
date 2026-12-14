@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
-import { apiRequest, buildQueryString } from '../utils/api';
+import { apiRequest, buildQueryString, getOptimizedImageUrl } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import { PriorityBadge, StatusBadge, VerifiedBadge } from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
 import SkeletonCard from '../components/SkeletonCard';
+import ErrorRetryBox from '../components/ErrorRetryBox';
+import PaginationBar from '../components/PaginationBar';
 
 const STATUS_TABS = ['', 'Reported', 'Verified', 'In Progress', 'Resolved'];
+const PAGE_LIMIT = 15;
 
 export default function AdminComplaintsPage() {
   const [searchParams] = useSearchParams();
@@ -18,7 +21,11 @@ export default function AdminComplaintsPage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -27,19 +34,28 @@ export default function AdminComplaintsPage() {
     if (paramSearch !== null) setSearch(paramSearch);
   }, [searchParams]);
 
-  async function loadComplaints() {
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, categoryFilter, priorityFilter, search]);
+
+  async function loadComplaints(bypassCache = false) {
     setLoading(true);
+    setError('');
     try {
       const qs = buildQueryString({
         status: statusFilter,
         category: categoryFilter,
         priority: priorityFilter,
         search,
+        page,
+        limit: PAGE_LIMIT,
       });
-      const data = await apiRequest(`/api/complaints${qs}`);
-      setComplaints(data.complaints);
-    } catch {
-      // Handled gracefully
+      const data = await apiRequest(`/api/complaints${qs}`, { bypassCache });
+      setComplaints(data.complaints || []);
+      setTotalPages(data.totalPages || 1);
+      setTotalCount(data.totalCount ?? (data.complaints || []).length);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -47,7 +63,7 @@ export default function AdminComplaintsPage() {
 
   useEffect(() => {
     loadComplaints();
-  }, [statusFilter, categoryFilter, priorityFilter, search]);
+  }, [statusFilter, categoryFilter, priorityFilter, search, page]);
 
   async function handleQuickVerify(item) {
     try {
@@ -88,7 +104,7 @@ export default function AdminComplaintsPage() {
             Verify reports, assign field workers, review proof photos, or delete spam.
           </p>
         </div>
-        <span className="role-pill">{complaints.length} Shown</span>
+        <span className="role-pill">{totalCount || complaints.length} Total</span>
       </div>
 
       <div className="card filter-toolbar">
@@ -141,6 +157,8 @@ export default function AdminComplaintsPage() {
         </div>
       </div>
 
+      <ErrorRetryBox message={error} onRetry={() => loadComplaints(true)} />
+
       {loading ? (
         <SkeletonCard count={4} />
       ) : complaints.length === 0 ? (
@@ -157,7 +175,12 @@ export default function AdminComplaintsPage() {
                 className="recent-row-item"
                 style={{ animationDelay: `${idx * 40}ms` }}
               >
-                <img src={item.photoUrl} alt={item.title} className="recent-row-thumb" />
+                <img
+                  src={getOptimizedImageUrl(item.photoUrl, { width: 160 })}
+                  alt={item.title}
+                  className="recent-row-thumb"
+                  loading="lazy"
+                />
                 <div className="recent-row-main">
                   <strong className="recent-row-title">{item.title}</strong>
                   <span className="recent-row-meta">
@@ -217,6 +240,12 @@ export default function AdminComplaintsPage() {
               </div>
             ))}
           </div>
+          <PaginationBar
+            page={page}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            onPageChange={setPage}
+          />
         </div>
       )}
 

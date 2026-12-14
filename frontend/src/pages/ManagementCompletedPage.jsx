@@ -6,22 +6,32 @@ import { apiRequest } from '../utils/api';
 import { VerifiedBadge } from '../components/StatusBadge';
 import SkeletonCard from '../components/SkeletonCard';
 import PhotoGallery from '../components/PhotoGallery';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 export default function ManagementCompletedPage() {
   const { t } = useLang();
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadCompleted(bypassCache = false) {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await apiRequest('/api/complaints/assigned', { bypassCache });
+      const done = (data.complaints || []).filter(
+        (c) => Boolean(c.completionPhotoUrl) || c.status === 'Resolved'
+      );
+      setTasks(done);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    apiRequest('/api/complaints/assigned')
-      .then((data) => {
-        const done = (data.complaints || []).filter(
-          (c) => Boolean(c.completionPhotoUrl) || c.status === 'Resolved'
-        );
-        setTasks(done);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    loadCompleted();
   }, []);
 
   return (
@@ -34,6 +44,8 @@ export default function ManagementCompletedPage() {
           </p>
         </div>
       </div>
+
+      <ErrorRetryBox message={error} onRetry={() => loadCompleted(true)} />
 
       {loading ? (
         <SkeletonCard count={2} />

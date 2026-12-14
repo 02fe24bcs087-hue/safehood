@@ -4,6 +4,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import { useLang } from '../context/LangContext';
 import SkeletonCard from '../components/SkeletonCard';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 export default function NotificationsPage() {
   const { t } = useLang();
@@ -11,15 +12,24 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadNotifications() {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await apiRequest('/api/notifications', { bypassCache: true });
+      setNotifications(data.notifications || []);
+      setUnreadCount(data.unreadCount || 0);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    apiRequest('/api/notifications')
-      .then((data) => {
-        setNotifications(data.notifications);
-        setUnreadCount(data.unreadCount);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    loadNotifications();
   }, []);
 
   async function handleMarkAllRead() {
@@ -54,6 +64,8 @@ export default function NotificationsPage() {
           </button>
         )}
       </div>
+
+      <ErrorRetryBox message={error} onRetry={loadNotifications} />
 
       <div className="card">
         {loading ? (

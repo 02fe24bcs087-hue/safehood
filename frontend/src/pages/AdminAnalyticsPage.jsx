@@ -4,6 +4,7 @@ import { apiRequest } from '../utils/api';
 import { useToast } from '../context/ToastContext';
 import AnimatedNumber from '../components/AnimatedNumber';
 import SkeletonCard from '../components/SkeletonCard';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 export default function AdminAnalyticsPage() {
   const { showToast } = useToast();
@@ -11,20 +12,29 @@ export default function AdminAnalyticsPage() {
   const [logs, setLogs] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadAnalytics(bypassCache = false) {
+    setLoading(true);
+    setError('');
+    try {
+      const [s, a, c] = await Promise.all([
+        apiRequest('/api/complaints/stats', { bypassCache }),
+        apiRequest('/api/complaints/activity', { bypassCache }),
+        apiRequest('/api/complaints', { bypassCache }),
+      ]);
+      setStats(s);
+      setLogs(a.logs || []);
+      setComplaints(c.complaints || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    Promise.all([
-      apiRequest('/api/complaints/stats'),
-      apiRequest('/api/complaints/activity'),
-      apiRequest('/api/complaints'),
-    ])
-      .then(([s, a, c]) => {
-        setStats(s);
-        setLogs(a.logs || []);
-        setComplaints(c.complaints || []);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    loadAnalytics();
   }, []);
 
   function handleExportCsv() {
@@ -76,6 +86,14 @@ export default function AdminAnalyticsPage() {
     return (
       <div className="dashboard-page">
         <SkeletonCard count={3} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="dashboard-page">
+        <ErrorRetryBox message={error} onRetry={() => loadAnalytics(true)} />
       </div>
     );
   }

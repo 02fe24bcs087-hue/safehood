@@ -10,6 +10,7 @@ import {
 } from '../utils/leafletIcon';
 import { StatusBadge } from '../components/StatusBadge';
 import SkeletonCard from '../components/SkeletonCard';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 const DEFAULT_CENTER = [28.6139, 77.209];
 
@@ -33,12 +34,21 @@ export default function MapViewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  async function loadMap(bypassCache = false) {
     setLoading(true);
-    apiRequest('/api/complaints/map')
-      .then((data) => setComplaints(data.complaints))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+    setError('');
+    try {
+      const data = await apiRequest('/api/complaints/map', { bypassCache });
+      setComplaints(data.complaints || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadMap();
   }, []);
 
   const isWorker = user?.role === 'worker';
@@ -72,7 +82,7 @@ export default function MapViewPage() {
         </div>
       )}
 
-      {error && <div className="alert alert-error">{error}</div>}
+      <ErrorRetryBox message={error} onRetry={() => loadMap(true)} />
 
       {loading ? (
         <SkeletonCard count={2} />

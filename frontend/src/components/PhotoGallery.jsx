@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
+import { getOptimizedImageUrl } from '../utils/api';
 
 /**
  * Flipkart-style compact photo gallery:
@@ -93,9 +94,12 @@ export default function PhotoGallery({
                 title="Click to view full screen"
               >
                 <img
-                  src={src}
+                  src={getOptimizedImageUrl(src, {
+                    width: mode === 'card' ? 480 : 960,
+                  })}
                   alt={`${altPrefix} ${idx + 1}`}
                   className="fk-main-img"
+                  loading="lazy"
                 />
               </button>
             ))}
@@ -153,9 +157,10 @@ export default function PhotoGallery({
                 onClick={() => setActiveIdx(idx)}
               >
                 <img
-                  src={src}
+                  src={getOptimizedImageUrl(src, { width: 180 })}
                   alt={`${altPrefix} thumbnail ${idx + 1}`}
                   className="fk-thumb-img"
+                  loading="lazy"
                 />
               </button>
             ))}

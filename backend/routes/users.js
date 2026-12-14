@@ -196,9 +196,21 @@ router.get('/customers', protect, authorizeRoles('admin'), async (req, res) => {
       filter.$or = [{ name: regex }, { email: regex }, { phone: regex }];
     }
 
-    const customers = await User.find(filter)
+    const hasPaging = req.query.limit !== undefined || req.query.page !== undefined;
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+    const skip = (page - 1) * limit;
+
+    const query = User.find(filter)
       .select('_id name email phone createdAt')
       .sort({ createdAt: -1 });
+
+    const [totalCount, customers] = hasPaging
+      ? await Promise.all([
+          User.countDocuments(filter),
+          query.skip(skip).limit(limit),
+        ])
+      : [null, await query];
 
     const counts = await Complaint.aggregate([
       { $group: { _id: '$createdBy', count: { $sum: 1 } } },
@@ -216,6 +228,17 @@ router.get('/customers', protect, authorizeRoles('admin'), async (req, res) => {
       createdAt: u.createdAt,
       reportCount: countMap[u._id.toString()] || 0,
     }));
+
+    if (hasPaging) {
+      const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+      return res.status(200).json({
+        users: list,
+        totalCount,
+        page,
+        totalPages,
+        hasMore: skip + list.length < totalCount,
+      });
+    }
 
     return res.status(200).json({ users: list });
   } catch (error) {

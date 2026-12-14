@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Camera, CheckCircle2, MapPin } from 'lucide-react';
 import { useLang } from '../context/LangContext';
-import { apiRequest, buildQueryString } from '../utils/api';
+import { apiRequest, buildQueryString, getOptimizedImageUrl } from '../utils/api';
 import { PriorityBadge, StatusBadge, VerifiedBadge } from '../components/StatusBadge';
 import SkeletonCard from '../components/SkeletonCard';
 import PhotoGallery from '../components/PhotoGallery';
+import ErrorRetryBox from '../components/ErrorRetryBox';
+import PaginationBar from '../components/PaginationBar';
 
 const STATUS_TABS = ['', 'Verified', 'In Progress', 'Resolved'];
+const PAGE_LIMIT = 12;
 
 function isOverdue(dueDate, status) {
   return Boolean(dueDate && status !== 'Resolved' && new Date(dueDate) < new Date());
@@ -20,7 +23,11 @@ export default function ManagementTasksPage() {
   const [tasks, setTasks] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const paramSearch = searchParams.get('search');
@@ -28,23 +35,34 @@ export default function ManagementTasksPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    let ignore = false;
-    setLoading(true);
-    const qs = buildQueryString({ status: statusFilter, search });
-
-    apiRequest(`/api/complaints/assigned${qs}`)
-      .then((data) => {
-        if (!ignore) setTasks(data.complaints);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
+    setPage(1);
   }, [statusFilter, search]);
+
+  async function loadTasks(bypassCache = false) {
+    setLoading(true);
+    setError('');
+    const qs = buildQueryString({
+      status: statusFilter,
+      search,
+      page,
+      limit: PAGE_LIMIT,
+    });
+
+    try {
+      const data = await apiRequest(`/api/complaints/assigned${qs}`, { bypassCache });
+      setTasks(data.complaints || []);
+      setTotalPages(data.totalPages || 1);
+      setTotalCount(data.totalCount ?? (data.complaints || []).length);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadTasks();
+  }, [statusFilter, search, page]);
 
   return (
     <div className="dashboard-page">
@@ -78,6 +96,8 @@ export default function ManagementTasksPage() {
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+
+      <ErrorRetryBox message={error} onRetry={() => loadTasks(true)} />
 
       {loading ? (
         <SkeletonCard count={3} />
@@ -144,9 +164,13 @@ export default function ManagementTasksPage() {
                     {hasProof && (
                       <div className="team-shared-photo-strip">
                         <img
-                          src={task.completionPhotoUrl || task.completionPhotos?.[0]}
+                          src={getOptimizedImageUrl(
+                            task.completionPhotoUrl || task.completionPhotos?.[0],
+                            { width: 160 }
+                          )}
                           alt="Completion proof"
                           className="team-shared-photo-thumb"
+                          loading="lazy"
                         />
                         <div>
                           <strong>
@@ -205,6 +229,13 @@ export default function ManagementTasksPage() {
           })}
         </div>
       )}
+
+      <PaginationBar
+        page={page}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

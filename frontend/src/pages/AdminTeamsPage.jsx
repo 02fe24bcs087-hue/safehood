@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
 import SkeletonCard from '../components/SkeletonCard';
 import { VerifiedBadge } from '../components/StatusBadge';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 const TEAM_CATEGORIES = [
   'Streetlight',
@@ -33,13 +34,13 @@ export default function AdminTeamsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  async function loadTeamsAndWorkers() {
+  async function loadTeamsAndWorkers(bypassCache = false) {
     setLoading(true);
     setLoadError('');
 
     const [workersRes, teamsRes] = await Promise.allSettled([
-      apiRequest('/api/users/workers'),
-      apiRequest('/api/teams'),
+      apiRequest('/api/users/workers', { bypassCache }),
+      apiRequest('/api/teams', { bypassCache }),
     ]);
 
     if (workersRes.status === 'fulfilled') {
@@ -161,11 +162,7 @@ export default function AdminTeamsPage() {
         </div>
       </div>
 
-      {loadError && (
-        <div className="alert alert-error" style={{ marginBottom: '16px' }}>
-          {loadError}
-        </div>
-      )}
+      <ErrorRetryBox message={loadError} onRetry={() => loadTeamsAndWorkers(true)} />
 
       <div className="detail-grid">
         {/* Create / Edit Team Form */}

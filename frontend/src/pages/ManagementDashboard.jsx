@@ -9,10 +9,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LangContext';
-import { apiRequest } from '../utils/api';
+import { apiRequest, getOptimizedImageUrl } from '../utils/api';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { PriorityBadge, StatusBadge, VerifiedBadge } from '../components/StatusBadge';
 import SkeletonCard from '../components/SkeletonCard';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 function getDueBadge(dueDate, status) {
   if (!dueDate || status === 'Resolved') return null;
@@ -47,20 +48,29 @@ export default function ManagementDashboard() {
   const [tasks, setTasks] = useState([]);
   const [verifiedTasks, setVerifiedTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadWorkerDashboard(bypassCache = false) {
+    setLoading(true);
+    setError('');
+    try {
+      const [s, tData] = await Promise.all([
+        apiRequest('/api/complaints/stats', { bypassCache }),
+        apiRequest('/api/complaints/assigned', { bypassCache }),
+      ]);
+      setStats(s);
+      const all = tData.complaints || [];
+      setTasks(all.filter((c) => c.status !== 'Resolved'));
+      setVerifiedTasks(all.filter((c) => c.status === 'Resolved'));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    Promise.all([
-      apiRequest('/api/complaints/stats'),
-      apiRequest('/api/complaints/assigned'),
-    ])
-      .then(([s, tData]) => {
-        setStats(s);
-        const all = tData.complaints || [];
-        setTasks(all.filter((c) => c.status !== 'Resolved'));
-        setVerifiedTasks(all.filter((c) => c.status === 'Resolved'));
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    loadWorkerDashboard();
   }, []);
 
   return (
@@ -75,6 +85,7 @@ export default function ManagementDashboard() {
       </div>
 
       {/* Due-Date Alerts */}
+      <ErrorRetryBox message={error} onRetry={() => loadWorkerDashboard(true)} />
       {stats?.overdueCount > 0 && (
         <div className="alert alert-error due-alert-row">
           <AlertTriangle size={18} />
@@ -156,7 +167,12 @@ export default function ManagementDashboard() {
                 className="recent-row-item worker-task-row"
                 style={{ animationDelay: `${idx * 50}ms` }}
               >
-                <img src={task.photoUrl} alt={task.title} className="recent-row-thumb" />
+                <img
+                  src={getOptimizedImageUrl(task.photoUrl, { width: 160 })}
+                  alt={task.title}
+                  className="recent-row-thumb"
+                  loading="lazy"
+                />
                 <div className="recent-row-main">
                   <strong className="recent-row-title">{task.title}</strong>
                   <span className="recent-row-meta">
@@ -204,9 +220,12 @@ export default function ManagementDashboard() {
             {verifiedTasks.slice(0, 4).map((task) => (
               <div key={task._id} className="recent-row-item worker-task-row">
                 <img
-                  src={task.completionPhotoUrl || task.photoUrl}
+                  src={getOptimizedImageUrl(task.completionPhotoUrl || task.photoUrl, {
+                    width: 160,
+                  })}
                   alt={task.title}
                   className="recent-row-thumb"
+                  loading="lazy"
                 />
                 <div className="recent-row-main">
                   <strong className="recent-row-title">{task.title}</strong>

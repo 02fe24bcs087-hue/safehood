@@ -18,7 +18,7 @@ export default function NotificationBell() {
 
   async function fetchNotifications() {
     try {
-      const data = await apiRequest('/api/notifications');
+      const data = await apiRequest('/api/notifications', { bypassCache: true });
       setNotifications(data.notifications);
       setUnreadCount(data.unreadCount);
     } catch {

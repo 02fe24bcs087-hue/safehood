@@ -5,12 +5,14 @@ import { useToast } from '../context/ToastContext';
 import ConfirmModal from '../components/ConfirmModal';
 import SkeletonCard from '../components/SkeletonCard';
 import { VerifiedBadge } from '../components/StatusBadge';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 export default function AdminWorkersPage() {
   const { showToast } = useToast();
 
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -23,13 +25,14 @@ export default function AdminWorkersPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  async function loadWorkers() {
+  async function loadWorkers(bypassCache = false) {
     setLoading(true);
+    setLoadError('');
     try {
-      const data = await apiRequest('/api/users/workers');
-      setWorkers(data.workers);
-    } catch {
-      // Handled gracefully
+      const data = await apiRequest('/api/users/workers', { bypassCache });
+      setWorkers(data.workers || []);
+    } catch (err) {
+      setLoadError(err.message);
     } finally {
       setLoading(false);
     }
@@ -100,6 +103,8 @@ export default function AdminWorkersPage() {
           </p>
         </div>
       </div>
+
+      <ErrorRetryBox message={loadError} onRetry={() => loadWorkers(true)} />
 
       <div className="detail-grid">
         {/* Create Worker Form */}

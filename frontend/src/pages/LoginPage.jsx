@@ -1,33 +1,88 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { ArrowRight, Camera, Eye, EyeOff, MapPin } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Camera,
+  ClipboardCheck,
+  ClipboardList,
+  Eye,
+  EyeOff,
+  FileCheck,
+  HardHat,
+  Lock,
+  Mail,
+  MapPin,
+  Phone,
+  TrendingUp,
+  User,
+  UserCog,
+  Users,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { warmupBackend } from '../utils/api';
 import { ACTIVE_PANEL } from '../utils/panelConfig';
 
-const HERO_CONTENT = {
+const PORTAL_THEME = {
   user: {
-    headline: 'Report it. Track it. Make your neighbourhood safer.',
-    subtext:
-      'Report a broken streetlight, damaged footpath, or civic issue in under a minute — with a photo and live map pin.',
+    bgImage: '/photos/login-bg-user.jpg',
+    topBadge: 'User Portal',
+    headlineWhite: 'Welcome Back,',
+    headlineAccent: 'Citizen',
+    accentFirst: false,
+    subtext: 'Report neighbourhood problems and track your complaints.',
+    cardTitlePrefix: 'Welcome Back, ',
+    cardTitleAccent: 'Citizen',
+    cardAccentFirst: false,
+    cardSubtitle: 'Sign in to report and track your complaints',
+    loginPlaceholder: 'Phone Number or Email',
+    ShieldIcon: Users,
+    features: [
+      { icon: AlertTriangle, label: 'Report Issues' },
+      { icon: MapPin, label: 'Track Complaints' },
+      { icon: Users, label: 'Build a Better Community' },
+    ],
   },
   admin: {
-    headline: 'Admin Access — Manage and verify neighbourhood reports.',
-    subtext:
-      'Review citizen reports, assign field workers, monitor progress, and verify completion proof.',
+    bgImage: '/photos/login-bg-admin.jpg',
+    topBadge: 'Admin Portal',
+    headlineWhite: 'Login',
+    headlineAccent: 'Admin',
+    accentFirst: true,
+    subtext: 'Verify reports, manage priorities, and oversee neighbourhood safety.',
+    cardTitlePrefix: ' Login',
+    cardTitleAccent: 'Admin',
+    cardAccentFirst: true,
+    cardSubtitle: 'Sign in to access the administration dashboard',
+    loginPlaceholder: 'Admin Email or Phone',
+    ShieldIcon: UserCog,
+    features: [
+      { icon: FileCheck, label: 'Verify Reports' },
+      { icon: ClipboardList, label: 'Manage Priorities' },
+      { icon: Users, label: 'Assign Teams' },
+    ],
   },
   management: {
-    headline: 'Management Portal — View tasks, update progress and upload proof.',
-    subtext:
-      'Check assigned tasks by priority, navigate on Google Maps, and upload repair proof photos.',
+    bgImage: '/photos/login-bg-management.jpg',
+    topBadge: 'Management Portal',
+    headlineWhite: 'Management Team',
+    headlineAccent: 'Login',
+    accentFirst: false,
+    subtext: 'View assigned tasks, complete work, and upload completion photos.',
+    cardTitlePrefix: 'Management Team ',
+    cardTitleAccent: 'Login',
+    cardAccentFirst: false,
+    cardSubtitle: 'Sign in to access your assigned tasks',
+    loginPlaceholder: 'Employee Email or Phone',
+    ShieldIcon: HardHat,
+    features: [
+      { icon: ClipboardCheck, label: 'View Tasks' },
+      { icon: Camera, label: 'Upload Completion Photos' },
+      { icon: TrendingUp, label: 'Improve Neighbourhood' },
+    ],
   },
 };
-
-const HERO_PHOTOS = [
-  { src: '/photos/street-dusk.webp', alt: 'Safe lit neighbourhood street at dusk' },
-  { src: '/photos/worker-streetlight.webp', alt: 'Worker repairing streetlight' },
-  { src: '/photos/phone-map-pin.webp', alt: 'Pinning issue location on mobile map' },
-];
 
 function getPasswordStrength(pwd) {
   if (!pwd) return { score: 0, label: '', color: '#e2e8f0' };
@@ -48,22 +103,17 @@ export default function LoginPage({ targetPanel }) {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  // mode: 'login' | 'register' | 'forgot'
-  const [mode, setMode] = useState('login');
-  const [photoIdx, setPhotoIdx] = useState(0);
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
 
-  // Form states
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
 
-  // Register fields (User website only)
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // Forgot password fields
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
@@ -71,18 +121,9 @@ export default function LoginPage({ targetPanel }) {
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Slowly rotate hero photos for Ken Burns effect
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setPhotoIdx((prev) => (prev + 1) % HERO_PHOTOS.length);
-    }, 5500);
-    return () => clearInterval(timer);
-  }, []);
-
   // Silently wake up Render free-tier backend while user types credentials
   useEffect(() => {
-    const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-    fetch(`${apiUrl}/api/health`).catch(() => {});
+    warmupBackend();
   }, []);
 
   if (user && !targetPanel) {
@@ -90,7 +131,8 @@ export default function LoginPage({ targetPanel }) {
   }
 
   const canRegister = ACTIVE_PANEL.key === 'user';
-  const hero = HERO_CONTENT[ACTIVE_PANEL.key] || HERO_CONTENT.user;
+  const theme = PORTAL_THEME[ACTIVE_PANEL.key] || PORTAL_THEME.user;
+  const ShieldEmblemIcon = theme.ShieldIcon;
   const strength = getPasswordStrength(password);
 
   function switchMode(nextMode) {
@@ -186,80 +228,159 @@ export default function LoginPage({ targetPanel }) {
   }
 
   return (
-    <div className="login-page-shell">
-      {/* Slim Top Green Header Bar (NO duplicate logo/tagline in header) */}
-      <header className="login-top-strip">
-        <div className="login-top-inner">
-          <span className="login-top-name">SafeHood</span>
-          <span className="login-panel-pill">{ACTIVE_PANEL.defaultTitle}</span>
+    <div
+      className="scenic-login-page"
+      style={{ backgroundImage: `url(${theme.bgImage})` }}
+    >
+      {/* Atmospheric overlays + top-right & bottom green curved waves */}
+      <div className="scenic-overlay" />
+      <div className="scenic-top-right-curve" />
+      <svg
+        className="scenic-bottom-wave"
+        viewBox="0 0 1440 160"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          fill="#15803d"
+          fillOpacity="0.55"
+          d="M0,96 C320,160 620,20 980,88 C1200,130 1350,110 1440,80 L1440,160 L0,160 Z"
+        />
+        <path
+          fill="#14532d"
+          d="M0,118 C360,55 720,158 1120,98 C1280,74 1380,90 1440,104 L1440,160 L0,160 Z"
+        />
+      </svg>
+
+      {/* Top Header Row inside full-bleed scenic hero */}
+      <header className="scenic-header page-enter">
+        <div className="scenic-brand">
+          <img src="/photos/logo.png" alt="SafeHood" className="scenic-brand-logo" />
+          <div>
+            <div className="scenic-brand-name">SafeHood</div>
+            <div className="scenic-brand-tag">
+              Neighbourhood Safety Audit and Improvement Tracker
+            </div>
+          </div>
+        </div>
+
+        <div className="scenic-header-right">
+          {canRegister ? (
+            mode === 'login' ? (
+              <>
+                <span className="scenic-top-prompt">Don&apos;t have an account?</span>
+                <button
+                  type="button"
+                  className="scenic-top-pill-btn"
+                  onClick={() => switchMode('register')}
+                >
+                  Register <ArrowRight size={14} />
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="scenic-top-prompt">Already registered?</span>
+                <button
+                  type="button"
+                  className="scenic-top-pill-btn"
+                  onClick={() => switchMode('login')}
+                >
+                  Log In <ArrowRight size={14} />
+                </button>
+              </>
+            )
+          ) : (
+            <span className="scenic-top-pill-static">{theme.topBadge}</span>
+          )}
         </div>
       </header>
 
-      {/* Main Split Hero + Card */}
-      <section className="login-split-container page-enter">
+      {/* Main Split Content */}
+      <main className="scenic-main page-enter">
         {/* Left Hero Column */}
-        <div className="login-hero-col">
-          {/* ONE logo on the entire page */}
-          <div className="login-brand-row">
-            <img src="/photos/logo.png" alt="SafeHood logo" className="login-logo-img" />
-            <div>
-              <h1 className="login-brand-title">SafeHood</h1>
-              <p className="login-brand-tagline">
-                Neighbourhood Safety Audit and Improvement Tracker
-              </p>
-            </div>
+        <div className="scenic-hero-left">
+          {/* Translucent Shield Emblem */}
+          <div className="scenic-shield-badge" aria-hidden="true">
+            <svg viewBox="0 0 100 112" className="scenic-shield-svg">
+              <path
+                d="M50 4 C28 4 8 15 8 22 C8 62 24 89 50 108 C76 89 92 62 92 22 C92 15 72 4 50 4 Z"
+                fill="rgba(255,255,255,0.22)"
+                stroke="rgba(255,255,255,0.65)"
+                strokeWidth="2.5"
+              />
+            </svg>
+            <ShieldEmblemIcon size={34} className="scenic-shield-icon" />
           </div>
 
-          <h2 className="login-headline">{hero.headline}</h2>
-          <p className="login-subtext">{hero.subtext}</p>
+          <h1 className="scenic-headline">
+            {theme.accentFirst ? (
+              <>
+                <span className="scenic-accent">{theme.headlineAccent}</span>{' '}
+                {theme.headlineWhite}
+              </>
+            ) : (
+              <>
+                {theme.headlineWhite}
+                <br />
+                <span className="scenic-accent">{theme.headlineAccent}</span>
+              </>
+            )}
+          </h1>
 
-          <div className="hero-photo-frame">
-            {HERO_PHOTOS.map((photo, idx) => (
-              <img
-                key={photo.src}
-                src={photo.src}
-                alt={photo.alt}
-                className={`hero-photo-slide ${idx === photoIdx ? 'active ken-burns' : ''}`}
-              />
-            ))}
-            <div className="hero-chip-row">
-              <span className="hero-floating-chip">
-                <MapPin size={14} /> Live Map Pin
-              </span>
-              <span className="hero-floating-chip">
-                <Camera size={14} /> Photo Proof
-              </span>
-            </div>
+          <p className="scenic-subtext">{theme.subtext}</p>
+
+          <div className="scenic-features-row">
+            {theme.features.map((feat, idx) => {
+              const Icon = feat.icon;
+              return (
+                <div key={feat.label} className="scenic-feature-item">
+                  {idx > 0 && <span className="scenic-feature-divider" />}
+                  <div className="scenic-feature-inner">
+                    <Icon size={22} />
+                    <span>{feat.label}</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Right Auth Card Column */}
-        <div className="login-card-col">
-          <div className="auth-card">
-            <div className="auth-card-icon">
-              <img src="/photos/logo.png" alt="" />
+        {/* Right Floating White Card */}
+        <div className="scenic-card-wrap">
+          <div className="scenic-auth-card">
+            <div className="scenic-card-logo-box">
+              <img src="/photos/logo.png" alt="SafeHood" />
+              <span>SafeHood</span>
             </div>
 
             {mode === 'login' && (
               <>
-                <h3 className="auth-card-title">Welcome back</h3>
-                <p className="auth-card-subtitle">
-                  Log in with your phone number or email
-                </p>
+                <h2 className="scenic-card-title">
+                  {theme.cardAccentFirst ? (
+                    <>
+                      <span className="scenic-card-accent">{theme.cardTitleAccent}</span>
+                      {theme.cardTitlePrefix}
+                    </>
+                  ) : (
+                    <>
+                      {theme.cardTitlePrefix}
+                      <span className="scenic-card-accent">{theme.cardTitleAccent}</span>
+                    </>
+                  )}
+                </h2>
+                <p className="scenic-card-subtitle">{theme.cardSubtitle}</p>
 
                 {error && <div className="alert alert-error">{error}</div>}
                 {success && <div className="alert alert-success">{success}</div>}
 
                 <form onSubmit={handleLogin}>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="login-id">
-                      Phone Number or Email
-                    </label>
+                  <div className="scenic-input-group">
+                    <Mail size={17} className="scenic-input-icon" />
                     <input
                       id="login-id"
                       type="text"
-                      className="form-input"
-                      placeholder="Enter phone number or email"
+                      className="scenic-input"
+                      placeholder={theme.loginPlaceholder}
                       autoComplete="username"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
@@ -267,44 +388,41 @@ export default function LoginPage({ targetPanel }) {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <div className="label-row">
-                      <label className="form-label" htmlFor="login-pwd">
-                        Password
-                      </label>
-                      <button
-                        type="button"
-                        className="text-link-btn"
-                        onClick={() => switchMode('forgot')}
-                      >
-                        Forgot password?
-                      </button>
-                    </div>
-                    <div className="password-input-wrap">
-                      <input
-                        id="login-pwd"
-                        type={showPwd ? 'text' : 'password'}
-                        className="form-input"
-                        placeholder="Enter your password"
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="eye-toggle-btn"
-                        onClick={() => setShowPwd((v) => !v)}
-                        aria-label={showPwd ? 'Hide password' : 'Show password'}
-                      >
-                        {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
+                  <div className="scenic-input-group">
+                    <Lock size={17} className="scenic-input-icon" />
+                    <input
+                      id="login-pwd"
+                      type={showPwd ? 'text' : 'password'}
+                      className="scenic-input has-right-icon"
+                      placeholder="Password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="eye-toggle-btn"
+                      onClick={() => setShowPwd((v) => !v)}
+                      aria-label={showPwd ? 'Hide password' : 'Show password'}
+                    >
+                      {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+
+                  <div className="scenic-forgot-row">
+                    <button
+                      type="button"
+                      className="text-link-btn"
+                      onClick={() => switchMode('forgot')}
+                    >
+                      Forgot Password?
+                    </button>
                   </div>
 
                   <button
                     type="submit"
-                    className="btn btn-primary btn-full btn-shine"
+                    className="btn btn-primary btn-full btn-shine scenic-submit-btn"
                     disabled={submitting}
                   >
                     {submitting ? 'Logging in...' : 'Log In'}
@@ -329,23 +447,23 @@ export default function LoginPage({ targetPanel }) {
 
             {mode === 'register' && canRegister && (
               <>
-                <h3 className="auth-card-title">Create your account</h3>
-                <p className="auth-card-subtitle">
+                <h2 className="scenic-card-title">
+                  Create <span className="scenic-card-accent">Account</span>
+                </h2>
+                <p className="scenic-card-subtitle">
                   Register once to report and track neighbourhood issues
                 </p>
 
                 {error && <div className="alert alert-error">{error}</div>}
 
                 <form onSubmit={handleRegister}>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="reg-name">
-                      Full Name
-                    </label>
+                  <div className="scenic-input-group">
+                    <User size={17} className="scenic-input-icon" />
                     <input
                       id="reg-name"
                       type="text"
-                      className="form-input"
-                      placeholder="Enter your full name"
+                      className="scenic-input"
+                      placeholder="Full Name"
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -353,15 +471,13 @@ export default function LoginPage({ targetPanel }) {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="reg-phone">
-                      Phone Number (10 digits)
-                    </label>
+                  <div className="scenic-input-group">
+                    <Phone size={17} className="scenic-input-icon" />
                     <input
                       id="reg-phone"
                       type="tel"
-                      className="form-input"
-                      placeholder="Enter 10-digit mobile number"
+                      className="scenic-input"
+                      placeholder="Phone Number (10 digits)"
                       autoComplete="tel"
                       maxLength={10}
                       value={phone}
@@ -370,15 +486,13 @@ export default function LoginPage({ targetPanel }) {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="reg-email">
-                      Email Address
-                    </label>
+                  <div className="scenic-input-group">
+                    <Mail size={17} className="scenic-input-icon" />
                     <input
                       id="reg-email"
                       type="email"
-                      className="form-input"
-                      placeholder="Enter your email address"
+                      className="scenic-input"
+                      placeholder="Email Address"
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -386,61 +500,55 @@ export default function LoginPage({ targetPanel }) {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="reg-pwd">
-                      Password
-                    </label>
-                    <div className="password-input-wrap">
-                      <input
-                        id="reg-pwd"
-                        type={showPwd ? 'text' : 'password'}
-                        className="form-input"
-                        placeholder="Create a password (min. 6 characters)"
-                        autoComplete="new-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="eye-toggle-btn"
-                        onClick={() => setShowPwd((v) => !v)}
-                        aria-label="Toggle password visibility"
-                      >
-                        {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-
-                    {password && (
-                      <div className="strength-meter">
-                        <div className="strength-bars">
-                          {[1, 2, 3, 4].map((lvl) => (
-                            <span
-                              key={lvl}
-                              className="strength-bar"
-                              style={{
-                                backgroundColor:
-                                  lvl <= strength.score ? strength.color : '#e2e8f0',
-                              }}
-                            />
-                          ))}
-                        </div>
-                        <span className="strength-label" style={{ color: strength.color }}>
-                          {strength.label}
-                        </span>
-                      </div>
-                    )}
+                  <div className="scenic-input-group" style={{ marginBottom: password ? '6px' : '12px' }}>
+                    <Lock size={17} className="scenic-input-icon" />
+                    <input
+                      id="reg-pwd"
+                      type={showPwd ? 'text' : 'password'}
+                      className="scenic-input has-right-icon"
+                      placeholder="Password (min. 6 characters)"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="eye-toggle-btn"
+                      onClick={() => setShowPwd((v) => !v)}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="reg-confirm">
-                      Confirm Password
-                    </label>
+                  {password && (
+                    <div className="strength-meter" style={{ marginBottom: '12px' }}>
+                      <div className="strength-bars">
+                        {[1, 2, 3, 4].map((lvl) => (
+                          <span
+                            key={lvl}
+                            className="strength-bar"
+                            style={{
+                              backgroundColor:
+                                lvl <= strength.score ? strength.color : '#e2e8f0',
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <span className="strength-label" style={{ color: strength.color }}>
+                        {strength.label}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="scenic-input-group">
+                    <Lock size={17} className="scenic-input-icon" />
                     <input
                       id="reg-confirm"
                       type={showPwd ? 'text' : 'password'}
-                      className="form-input"
-                      placeholder="Confirm your password"
+                      className="scenic-input"
+                      placeholder="Confirm Password"
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
@@ -450,7 +558,7 @@ export default function LoginPage({ targetPanel }) {
 
                   <button
                     type="submit"
-                    className="btn btn-primary btn-full btn-shine"
+                    className="btn btn-primary btn-full btn-shine scenic-submit-btn"
                     disabled={submitting}
                   >
                     {submitting ? 'Creating account...' : 'Create Account'}
@@ -473,24 +581,24 @@ export default function LoginPage({ targetPanel }) {
 
             {mode === 'forgot' && (
               <>
-                <h3 className="auth-card-title">Reset Password</h3>
-                <p className="auth-card-subtitle">
-                  Enter your registered phone number or email to set a new password
+                <h2 className="scenic-card-title">
+                  Reset <span className="scenic-card-accent">Password</span>
+                </h2>
+                <p className="scenic-card-subtitle">
+                  Enter your registered phone number or email
                 </p>
 
                 {error && <div className="alert alert-error">{error}</div>}
                 {success && <div className="alert alert-success">{success}</div>}
 
                 <form onSubmit={handleForgot}>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="fp-id">
-                      Registered Phone or Email
-                    </label>
+                  <div className="scenic-input-group">
+                    <Mail size={17} className="scenic-input-icon" />
                     <input
                       id="fp-id"
                       type="text"
-                      className="form-input"
-                      placeholder="Enter registered phone number or email"
+                      className="scenic-input"
+                      placeholder="Registered Phone or Email"
                       autoComplete="username"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
@@ -498,41 +606,35 @@ export default function LoginPage({ targetPanel }) {
                     />
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="fp-pwd">
-                      New Password
-                    </label>
-                    <div className="password-input-wrap">
-                      <input
-                        id="fp-pwd"
-                        type={showPwd ? 'text' : 'password'}
-                        className="form-input"
-                        placeholder="Enter new password (min. 6 characters)"
-                        autoComplete="new-password"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="eye-toggle-btn"
-                        onClick={() => setShowPwd((v) => !v)}
-                        aria-label="Toggle password visibility"
-                      >
-                        {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
+                  <div className="scenic-input-group">
+                    <Lock size={17} className="scenic-input-icon" />
+                    <input
+                      id="fp-pwd"
+                      type={showPwd ? 'text' : 'password'}
+                      className="scenic-input has-right-icon"
+                      placeholder="New Password (min. 6 characters)"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="eye-toggle-btn"
+                      onClick={() => setShowPwd((v) => !v)}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPwd ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
                   </div>
 
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="fp-confirm">
-                      Confirm New Password
-                    </label>
+                  <div className="scenic-input-group">
+                    <Lock size={17} className="scenic-input-icon" />
                     <input
                       id="fp-confirm"
                       type={showPwd ? 'text' : 'password'}
-                      className="form-input"
-                      placeholder="Confirm new password"
+                      className="scenic-input"
+                      placeholder="Confirm New Password"
                       autoComplete="new-password"
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
@@ -542,7 +644,7 @@ export default function LoginPage({ targetPanel }) {
 
                   <button
                     type="submit"
-                    className="btn btn-primary btn-full btn-shine"
+                    className="btn btn-primary btn-full btn-shine scenic-submit-btn"
                     disabled={submitting}
                   >
                     {submitting ? 'Updating...' : 'Reset Password'}
@@ -563,7 +665,7 @@ export default function LoginPage({ targetPanel }) {
             )}
           </div>
         </div>
-      </section>
+      </main>
     </div>
   );
 }

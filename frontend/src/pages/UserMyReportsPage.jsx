@@ -7,8 +7,11 @@ import { PriorityBadge, StatusBadge } from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
 import SkeletonCard from '../components/SkeletonCard';
 import PhotoGallery from '../components/PhotoGallery';
+import ErrorRetryBox from '../components/ErrorRetryBox';
+import PaginationBar from '../components/PaginationBar';
 
 const STATUS_TABS = ['', 'Reported', 'Verified', 'In Progress', 'Resolved'];
+const PAGE_LIMIT = 12;
 
 export default function UserMyReportsPage() {
   const [searchParams] = useSearchParams();
@@ -18,7 +21,11 @@ export default function UserMyReportsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState(() => searchParams.get('search') || '');
   const [sort, setSort] = useState('newest');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -28,23 +35,35 @@ export default function UserMyReportsPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    let ignore = false;
-    setLoading(true);
-    const qs = buildQueryString({ status: statusFilter, search, sort });
-
-    apiRequest(`/api/complaints/mine${qs}`)
-      .then((data) => {
-        if (!ignore) setComplaints(data.complaints);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
+    setPage(1);
   }, [statusFilter, search, sort]);
+
+  async function loadReports(bypassCache = false) {
+    setLoading(true);
+    setError('');
+    const qs = buildQueryString({
+      status: statusFilter,
+      search,
+      sort,
+      page,
+      limit: PAGE_LIMIT,
+    });
+
+    try {
+      const data = await apiRequest(`/api/complaints/mine${qs}`, { bypassCache });
+      setComplaints(data.complaints || []);
+      setTotalPages(data.totalPages || 1);
+      setTotalCount(data.totalCount ?? (data.complaints || []).length);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadReports();
+  }, [statusFilter, search, sort, page]);
 
   async function handleConfirmDelete() {
     if (!deleteTarget) return;
@@ -110,6 +129,8 @@ export default function UserMyReportsPage() {
         </div>
       </div>
 
+      <ErrorRetryBox message={error} onRetry={() => loadReports(true)} />
+
       {loading ? (
         <SkeletonCard count={3} />
       ) : complaints.length === 0 ? (
@@ -167,6 +188,13 @@ export default function UserMyReportsPage() {
           ))}
         </div>
       )}
+
+      <PaginationBar
+        page={page}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        onPageChange={setPage}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

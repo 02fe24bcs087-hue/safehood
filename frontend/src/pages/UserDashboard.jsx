@@ -12,10 +12,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LangContext';
-import { apiRequest } from '../utils/api';
+import { apiRequest, getOptimizedImageUrl } from '../utils/api';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { StatusBadge } from '../components/StatusBadge';
 import SkeletonCard from '../components/SkeletonCard';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 export default function UserDashboard() {
   const { user } = useAuth();
@@ -24,23 +25,27 @@ export default function UserDashboard() {
   const [stats, setStats] = useState(null);
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  async function loadUserDashboard(bypassCache = false) {
+    setLoading(true);
+    setError('');
+    try {
+      const [statsData, listData] = await Promise.all([
+        apiRequest('/api/complaints/stats', { bypassCache }),
+        apiRequest('/api/complaints/mine?limit=4', { bypassCache }),
+      ]);
+      setStats(statsData);
+      setRecent(listData.complaints || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    let ignore = false;
-    Promise.all([apiRequest('/api/complaints/stats'), apiRequest('/api/complaints/mine')])
-      .then(([statsData, listData]) => {
-        if (ignore) return;
-        setStats(statsData);
-        setRecent((listData.complaints || []).slice(0, 4));
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-
-    return () => {
-      ignore = true;
-    };
+    loadUserDashboard();
   }, []);
 
   return (
@@ -54,6 +59,8 @@ export default function UserDashboard() {
           </p>
         </div>
       </div>
+
+      <ErrorRetryBox message={error} onRetry={() => loadUserDashboard(true)} />
 
       {/* 4 Stat Cards */}
       <div className="stats-grid-4">
@@ -138,7 +145,12 @@ export default function UserDashboard() {
                 className="recent-row-item"
                 style={{ animationDelay: `${idx * 50}ms` }}
               >
-                <img src={item.photoUrl} alt={item.title} className="recent-row-thumb" />
+                <img
+                  src={getOptimizedImageUrl(item.photoUrl, { width: 160 })}
+                  alt={item.title}
+                  className="recent-row-thumb"
+                  loading="lazy"
+                />
                 <div className="recent-row-main">
                   <strong className="recent-row-title">{item.title}</strong>
                   <span className="recent-row-meta">

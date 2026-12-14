@@ -9,12 +9,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { apiRequest } from '../utils/api';
+import { apiRequest, getOptimizedImageUrl } from '../utils/api';
 import AnimatedNumber from '../components/AnimatedNumber';
 import DonutChart from '../components/DonutChart';
 import { PriorityBadge, StatusBadge, VerifiedBadge } from '../components/StatusBadge';
 import ConfirmModal from '../components/ConfirmModal';
 import SkeletonCard from '../components/SkeletonCard';
+import ErrorRetryBox from '../components/ErrorRetryBox';
 
 export default function AdminDashboard() {
   const { user } = useAuth();
@@ -24,20 +25,22 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  async function loadDashboard() {
+  async function loadDashboard(bypassCache = false) {
     setLoading(true);
+    setError('');
     try {
       const [statsData, complaintsData] = await Promise.all([
-        apiRequest('/api/complaints/stats'),
-        apiRequest('/api/complaints'),
+        apiRequest('/api/complaints/stats', { bypassCache }),
+        apiRequest('/api/complaints?limit=5', { bypassCache }),
       ]);
       setStats(statsData);
-      setRecent((complaintsData.complaints || []).slice(0, 5));
-    } catch {
-      // Handled gracefully
+      setRecent(complaintsData.complaints || []);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -171,6 +174,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Complaints by Status Donut Chart */}
+      <ErrorRetryBox message={error} onRetry={() => loadDashboard(true)} />
       <div className="card" style={{ marginBottom: '20px' }}>
         <h2 className="section-heading">Complaints by Status</h2>
         <DonutChart byStatus={stats?.byStatus} total={stats?.total ?? 0} />
@@ -200,11 +204,12 @@ export default function AdminDashboard() {
                 style={{ animationDelay: `${idx * 50}ms` }}
               >
                 <img
-                  src={item.photoUrl}
+                  src={getOptimizedImageUrl(item.photoUrl, { width: 160 })}
                   alt={item.title}
                   className="recent-row-thumb"
                   onClick={() => navigate(`/complaints/${item._id}`)}
                   style={{ cursor: 'pointer' }}
+                  loading="lazy"
                 />
                 <div
                   className="recent-row-main"

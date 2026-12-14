@@ -12,6 +12,13 @@ const { uploadBufferToCloudinary } = require('../config/cloudinary');
 
 const router = express.Router();
 
+function parsePagination(query) {
+  if (query.limit === undefined && query.page === undefined) return null;
+  const page = Math.max(parseInt(query.page, 10) || 1, 1);
+  const limit = Math.min(Math.max(parseInt(query.limit, 10) || 20, 1), 100);
+  return { page, limit, skip: (page - 1) * limit };
+}
+
 function escapeRegex(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -221,8 +228,9 @@ router.get('/', protect, authorizeRoles('admin'), async (req, res) => {
   try {
     const filter = buildComplaintFilter({}, req.query);
     const sortDir = req.query.sort === 'oldest' ? 1 : -1;
+    const paging = parsePagination(req.query);
 
-    const complaints = await Complaint.find(filter)
+    const query = Complaint.find(filter)
       .populate('createdBy', 'name email phone')
       .populate('assignedTo', 'name phone')
       .populate('completionUploadedBy', 'name phone')
@@ -231,6 +239,22 @@ router.get('/', protect, authorizeRoles('admin'), async (req, res) => {
       .populate(ASSIGNED_TEAM_POPULATE)
       .sort({ createdAt: sortDir });
 
+    if (paging) {
+      const [totalCount, complaints] = await Promise.all([
+        Complaint.countDocuments(filter),
+        query.skip(paging.skip).limit(paging.limit),
+      ]);
+      const totalPages = Math.max(1, Math.ceil(totalCount / paging.limit));
+      return res.status(200).json({
+        complaints,
+        totalCount,
+        page: paging.page,
+        totalPages,
+        hasMore: paging.skip + complaints.length < totalCount,
+      });
+    }
+
+    const complaints = await query;
     return res.status(200).json({ complaints });
   } catch (error) {
     console.error('Fetch all complaints error:', error);
@@ -246,8 +270,9 @@ router.get('/mine', protect, authorizeRoles('customer'), async (req, res) => {
   try {
     const filter = buildComplaintFilter({ createdBy: req.user._id }, req.query);
     const sortDir = req.query.sort === 'oldest' ? 1 : -1;
+    const paging = parsePagination(req.query);
 
-    const complaints = await Complaint.find(filter)
+    const query = Complaint.find(filter)
       .populate('assignedTo', 'name phone')
       .populate('completionUploadedBy', 'name phone')
       .populate('verifiedBy', 'name')
@@ -255,6 +280,22 @@ router.get('/mine', protect, authorizeRoles('customer'), async (req, res) => {
       .populate(ASSIGNED_TEAM_POPULATE)
       .sort({ createdAt: sortDir });
 
+    if (paging) {
+      const [totalCount, complaints] = await Promise.all([
+        Complaint.countDocuments(filter),
+        query.skip(paging.skip).limit(paging.limit),
+      ]);
+      const totalPages = Math.max(1, Math.ceil(totalCount / paging.limit));
+      return res.status(200).json({
+        complaints,
+        totalCount,
+        page: paging.page,
+        totalPages,
+        hasMore: paging.skip + complaints.length < totalCount,
+      });
+    }
+
+    const complaints = await query;
     return res.status(200).json({ complaints });
   } catch (error) {
     console.error('Fetch my complaints error:', error);
@@ -274,8 +315,9 @@ router.get('/assigned', protect, authorizeRoles('worker'), async (req, res) => {
       Object.keys(queryFilter).length > 0
         ? { $and: [workerFilter, queryFilter] }
         : workerFilter;
+    const paging = parsePagination(req.query);
 
-    const complaints = await Complaint.find(combinedFilter)
+    const allComplaints = await Complaint.find(combinedFilter)
       .populate('createdBy', 'name phone')
       .populate('assignedTo', 'name phone')
       .populate('completionUploadedBy', 'name phone')
@@ -285,14 +327,27 @@ router.get('/assigned', protect, authorizeRoles('worker'), async (req, res) => {
       .sort({ createdAt: -1 });
 
     const priorityRank = { Urgent: 1, Normal: 2, Low: 3 };
-    complaints.sort((a, b) => {
+    allComplaints.sort((a, b) => {
       const pDiff = (priorityRank[a.priority] || 9) - (priorityRank[b.priority] || 9);
       if (pDiff !== 0) return pDiff;
       if (a.dueDate && b.dueDate) return new Date(a.dueDate) - new Date(b.dueDate);
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
-    return res.status(200).json({ complaints });
+    if (paging) {
+      const totalCount = allComplaints.length;
+      const complaints = allComplaints.slice(paging.skip, paging.skip + paging.limit);
+      const totalPages = Math.max(1, Math.ceil(totalCount / paging.limit));
+      return res.status(200).json({
+        complaints,
+        totalCount,
+        page: paging.page,
+        totalPages,
+        hasMore: paging.skip + complaints.length < totalCount,
+      });
+    }
+
+    return res.status(200).json({ complaints: allComplaints });
   } catch (error) {
     console.error('Fetch assigned tasks error:', error);
     return res.status(500).json({ message: 'Failed to load assigned tasks.' });
@@ -476,7 +531,8 @@ router.get('/map', protect, async (req, res) => {
 
     const complaints = await Complaint.find(filter)
       .select('title category status priority location address createdAt dueDate createdBy')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(200);
 
     if (req.user.role === 'worker') {
       const priorityRank = { Urgent: 1, Normal: 2, Low: 3 };
